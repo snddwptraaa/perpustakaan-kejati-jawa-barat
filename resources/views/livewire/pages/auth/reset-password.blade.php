@@ -10,7 +10,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Volt\Component;
 
-new #[Layout('layouts.guest')] class extends Component
+new #[Layout('layouts.auth')] class extends Component
 {
     #[Locked]
     public string $token = '';
@@ -70,36 +70,38 @@ new #[Layout('layouts.guest')] class extends Component
 }; ?>
 
 <div>
-    <form wire:submit="resetPassword">
-        <!-- Email Address -->
+    <div class="mb-10">
+        <p class="text-xs font-bold uppercase tracking-[0.22em] text-kejati-gold-dark">Pemulihan akses</p>
+        <h1 class="mt-3 text-3xl font-semibold tracking-tight text-kejati-ink sm:text-4xl">Buat kata sandi baru</h1>
+        <p class="mt-4 max-w-md text-sm leading-6 text-slate-500">Gunakan kata sandi baru yang kuat untuk mengamankan akses ke panel petugas.</p>
+    </div>
+
+    <form wire:submit="resetPassword" class="space-y-6">
         <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input wire:model="email" id="email" class="block mt-1 w-full" type="email" name="email" required autofocus autocomplete="username" />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
+            <x-input-label for="email" :value="__('Alamat email')" class="mb-2" />
+            <x-text-input wire:model="email" id="email" class="relative z-10 block w-full rounded-xl border-stone-300 bg-white px-4 py-3.5 text-base text-kejati-ink placeholder:text-slate-400 focus:border-kejati focus:ring-kejati-gold" type="email" name="email" required autofocus autocomplete="username" aria-describedby="email-error" />
+            <x-input-error :messages="$errors->get('email')" id="email-error" class="mt-2" role="alert" />
         </div>
 
-        <!-- Password -->
-        <div class="mt-4">
-            <x-input-label for="password" :value="__('Password')" />
-            <x-text-input wire:model="password" id="password" class="block mt-1 w-full" type="password" name="password" required autocomplete="new-password" />
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
+        <div>
+            <x-input-label for="password" :value="__('Kata sandi baru')" class="mb-2" />
+            <x-text-input wire:model="password" id="password" class="relative z-10 block w-full rounded-xl border-stone-300 bg-white px-4 py-3.5 text-base text-kejati-ink placeholder:text-slate-400 focus:border-kejati focus:ring-kejati-gold" type="password" name="password" required autocomplete="new-password" aria-describedby="password-error" />
+            <x-input-error :messages="$errors->get('password')" id="password-error" class="mt-2" role="alert" />
         </div>
 
-        <!-- Confirm Password -->
-        <div class="mt-4">
-            <x-input-label for="password_confirmation" :value="__('Confirm Password')" />
-
-            <x-text-input wire:model="password_confirmation" id="password_confirmation" class="block mt-1 w-full"
-                          type="password"
-                          name="password_confirmation" required autocomplete="new-password" />
-
-            <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
+        <div>
+            <x-input-label for="password_confirmation" :value="__('Konfirmasi kata sandi')" class="mb-2" />
+            <x-text-input wire:model="password_confirmation" id="password_confirmation" class="relative z-10 block w-full rounded-xl border-stone-300 bg-white px-4 py-3.5 text-base text-kejati-ink placeholder:text-slate-400 focus:border-kejati focus:ring-kejati-gold" type="password" name="password_confirmation" required autocomplete="new-password" aria-describedby="password-confirmation-error" />
+            <x-input-error :messages="$errors->get('password_confirmation')" id="password-confirmation-error" class="mt-2" role="alert" />
         </div>
 
-        <div class="flex items-center justify-end mt-4">
-            <x-primary-button>
-                {{ __('Reset Password') }}
-            </x-primary-button>
-        </div>
+        <x-primary-button wire:loading.attr="disabled" wire:target="resetPassword" class="w-full justify-center rounded-xl bg-kejati px-5 py-3.5 text-sm font-bold normal-case tracking-normal shadow-lg shadow-kejati/15 transition hover:bg-kejati-dark focus:ring-kejati-gold disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none">
+            <span wire:loading.remove wire:target="resetPassword">Simpan kata sandi <span class="ml-1 text-base" aria-hidden="true">→</span></span>
+            <span wire:loading wire:target="resetPassword" aria-live="polite">Menyimpan…</span>
+        </x-primary-button>
     </form>
+
+    <a href="{{ route('login') }}" class="mt-8 inline-flex items-center gap-2 rounded-md text-sm font-semibold text-kejati underline decoration-kejati-gold underline-offset-4 transition hover:text-kejati-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-kejati-gold focus-visible:ring-offset-2 motion-reduce:transition-none" wire:navigate>
+        <span aria-hidden="true">←</span> Kembali ke halaman masuk
+    </a>
 </div>

@@ -24,6 +24,7 @@ export default {
             },
             fontFamily: {
                 sans: ['Plus Jakarta Sans', ...defaultTheme.fontFamily.sans],
+                display: ['DM Serif Display', ...defaultTheme.fontFamily.serif],
             },
         },
     },
