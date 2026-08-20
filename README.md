@@ -7,6 +7,21 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Zona waktu
+
+Aplikasi menggunakan zona waktu WIB (`Asia/Jakarta`, UTC+7). Jika konfigurasi `.env` diubah atau deployment menggunakan konfigurasi cache, jalankan `php artisan config:clear` lalu `php artisan config:cache`. Koneksi MySQL/MariaDB menggunakan `DB_TIMEZONE=+07:00` agar timestamp database dan aplikasi tetap selaras. Jangan menambahkan `+7` secara manual pada tampilan karena Carbon Laravel sudah menggunakan zona waktu aplikasi.
+
+## Laporan XLSX
+
+Panel admin menyediakan tombol **Export XLSX** pada halaman Pengunjung dan Peminjaman. File mengikuti filter yang sedang aktif:
+
+- Pengunjung: pencarian nama/instansi dan tanggal kunjungan.
+- Peminjaman: pencarian nama peminjam dan status (termasuk terlambat).
+
+Export hanya tersedia untuk user dengan role `admin` atau `superadmin`. File berisi data administratif, termasuk NIP dan nomor telepon jika tersedia, sehingga harus disimpan di lokasi privat dan tidak dibagikan ke area publik. CSV tetap tersedia sebagai format kompatibilitas.
+
+Generator XLSX menulis sheet secara bertahap ke file sementara agar tidak memuat seluruh laporan ke memory. Pastikan ekstensi PHP `zip` aktif dan `storage/app` dapat ditulis. Untuk laporan yang sangat besar, gunakan mekanisme queued/private download sebelum menaikkan batas waktu request.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

@@ -4,7 +4,9 @@ namespace App\Livewire\Admin;
 
 use App\Models\Book;
 use App\Models\Loan;
+use App\Services\XlsxReportWriter;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -77,8 +79,40 @@ class LoanManager extends Component
 
     public function resetForm(): void { $this->reset(['showForm', 'book_id', 'nama_peminjam', 'nip_peminjam', 'instansi_unit', 'tanggal_pinjam', 'tanggal_jatuh_tempo', 'catatan']); $this->resetValidation(); }
 
+    public function exportXlsx(): BinaryFileResponse
+    {
+        abort_unless(auth()->user()?->isAdmin(), 403);
+
+        $writer = app(XlsxReportWriter::class);
+        $filename = 'laporan-peminjaman-'.now()->format('Y-m-d_H-i-s').'.xlsx';
+
+        return $writer->download($filename, ['Nama Peminjam', 'NIP', 'Instansi / Unit', 'Judul Buku', 'Tanggal Pinjam', 'Jatuh Tempo', 'Tanggal Kembali', 'Status', 'Petugas', 'Catatan'], function (callable $appendRow): void {
+            $this->filteredLoansQuery()
+                ->with(['book', 'petugas'])
+                ->latest()
+                ->chunkById(500, function ($loans) use ($appendRow): void {
+                    foreach ($loans as $loan) {
+                        $appendRow([
+                            $loan->nama_peminjam ?? '',
+                            $loan->nip_peminjam ?? '',
+                            $loan->instansi_unit ?? '',
+                            $loan->book?->judul ?? '',
+                            $loan->tanggal_pinjam?->format('Y-m-d') ?? '',
+                            $loan->tanggal_jatuh_tempo?->format('Y-m-d') ?? '',
+                            $loan->tanggal_kembali?->format('Y-m-d') ?? '',
+                            $loan->current_status,
+                            $loan->petugas?->name ?? '',
+                            $loan->catatan ?? '',
+                        ]);
+                    }
+                });
+        });
+    }
+
     public function exportCsv(): StreamedResponse
     {
+        abort_unless(auth()->user()?->isAdmin(), 403);
+
         $filename = 'laporan-peminjaman-'.now()->format('Y-m-d_H-i-s').'.csv';
 
         return response()->streamDownload(function (): void {
@@ -111,17 +145,7 @@ class LoanManager extends Component
 
     private function filteredLoansQuery()
     {
-        return Loan::query()
-            ->when($this->search, fn ($query) => $query->where('nama_peminjam', 'like', "%{$this->search}%"))
-            ->when($this->statusFilter, function ($query): void {
-                if ($this->statusFilter === 'terlambat') {
-                    $query->whereNull('tanggal_kembali')->whereDate('tanggal_jatuh_tempo', '<', today());
-
-                    return;
-                }
-
-                $query->where('status', $this->statusFilter);
-            });
+        return Loan::query()->filtered($this->search, $this->statusFilter);
     }
 
     public function render()

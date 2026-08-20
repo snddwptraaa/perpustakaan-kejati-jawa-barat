@@ -50,6 +50,25 @@ class Loan extends Model
         return $query->whereNull('tanggal_kembali');
     }
 
+    public function scopeFiltered(Builder $query, ?string $search = null, ?string $status = null): Builder
+    {
+        $search = trim((string) $search);
+        $status = trim((string) $status);
+
+        return $query
+            ->when($search !== '', fn (Builder $query): Builder => $query->where('nama_peminjam', 'like', "%{$search}%"))
+            ->when($status !== '', function (Builder $query) use ($status): void {
+                if ($status === 'terlambat') {
+                    $query->whereNull('tanggal_kembali')
+                        ->whereDate('tanggal_jatuh_tempo', '<', today());
+
+                    return;
+                }
+
+                $query->where('status', $status);
+            });
+    }
+
     public function getCurrentStatusAttribute(): string
     {
         if ($this->tanggal_kembali) {
