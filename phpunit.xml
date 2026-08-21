@@ -3,7 +3,9 @@
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
          colors="true"
+         cacheDirectory=".phpunit.cache"
 >
+<!-- PHPUnit 11 configuration; cacheDirectory avoids deprecated schema warnings. -->
     <testsuites>
         <testsuite name="Unit">
             <directory>tests/Unit</directory>

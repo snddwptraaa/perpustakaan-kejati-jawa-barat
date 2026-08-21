@@ -19,7 +19,7 @@ class XlsxReportWriterTest extends TestCase
         });
 
         $path = $response->getFile()->getPathname();
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         $this->assertTrue($zip->open($path) === true);
         $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
         $zip->close();

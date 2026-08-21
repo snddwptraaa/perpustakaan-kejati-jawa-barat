@@ -2,7 +2,9 @@
 ## Sistem Informasi Perpustakaan Kejaksaan Tinggi Jawa Barat
 
 **Status dokumen:** acuan implementasi dan kesiapan operasional  
-**Tanggal pembaruan:** 19 Agustus 2026  
+**Tanggal pembaruan:** 22 Agustus 2026
+
+**Catatan verifikasi terakhir:** 46 test / 130 assertion lulus; `vendor/bin/pint --test`, `php artisan view:cache`, `php artisan route:list`, `php artisan schedule:list`, `git diff --check`, dan `npm run build` lulus. Pengujian menggunakan koneksi MySQL test yang tersedia di environment ini.
 **Versi scope:** v1 — layanan katalog publik dan administrasi perpustakaan internal
 
 ---
@@ -78,13 +80,13 @@ Aplikasi ditujukan untuk mendigitalkan buku tamu, menyediakan katalog buku read-
 | Filter katalog | Selesai | Filter kategori dan status ketersediaan. |
 | Detail buku | Selesai | Menampilkan metadata, kategori, stok, status, dan arahan untuk menghubungi petugas. |
 | Perlindungan privasi publik | Selesai secara desain | Data pribadi pengunjung tidak ditampilkan di katalog atau landing page; perlu regression test berkelanjutan. |
-| Koreksi data kunjungan oleh admin | Belum | Aturan R-05 mengizinkan koreksi oleh admin, tetapi workflow edit/koreksi dan audit perubahannya belum tersedia. |
+| Koreksi data kunjungan oleh admin | Selesai dasar | Admin dapat mengoreksi data kunjungan melalui `VisitorReport`; perubahan dicatat pada audit log. |
 
 ### 3.2 Modul admin dan autentikasi
 
 | Fitur | Status | Catatan dan bukti implementasi |
 |---|---|---|
-| Login petugas | Sebagian | Form login Livewire/Volt, rate limiting, dan session regeneration tersedia; query pembatasan role perlu diverifikasi pada database target dan dilindungi regression test sebelum production. |
+| Login petugas | Selesai dasar | Form login Livewire/Volt, pembatasan role/status aktif, rate limiting, session regeneration, dan regression test tersedia; verifikasi database target tetap diperlukan sebelum production. |
 | Reset/konfirmasi/verifikasi auth | Sebagian | Alur Breeze tersedia dan tampilan auth sudah disesuaikan; perlu regression test menyeluruh pada environment target. |
 | Registrasi publik | Selesai dinonaktifkan | Route registrasi publik dihapus agar pengunjung tidak dapat membuat akun admin. |
 | Logout | Selesai | Session invalidation dan regenerasi token. |
@@ -97,15 +99,15 @@ Aplikasi ditujukan untuk mendigitalkan buku tamu, menyediakan katalog buku read-
 
 | Fitur | Status | Catatan dan gap |
 |---|---|---|
-| CRUD buku | Selesai dasar | Form dan pagination tersedia. |
-| CRUD kategori | Selesai | Kategori digunakan sebagai relasi wajib buku. |
+| CRUD buku | Selesai dasar | Form, pagination, archive/restore, cover upload, dan regression test jalur stok tersedia. |
+| CRUD kategori | Selesai | Kategori digunakan sebagai relasi wajib buku dan validasi duplikat diuji. |
 | Search admin | Selesai | Pencarian judul dan penulis dengan pagination. |
-| Validasi stok | Selesai dasar | `stok_tersedia` tidak boleh negatif atau melebihi `stok`; model juga memvalidasi saat saving. |
-| Validasi ISBN | Sebagian | Regex dasar tersedia; checksum dan normalisasi ISBN belum diterapkan. |
-| Proteksi hapus buku aktif | Selesai dasar | Buku dengan loan aktif ditolak penghapusannya; foreign key juga mencegah penghapusan terkait. Perlu test regresi khusus. |
-| Arsip/soft delete buku | Belum | Belum ada status arsip atau pemulihan buku. |
-| Upload dan lifecycle cover | Sebagian | Kolom cover tersedia, tetapi workflow upload, validasi file, penghapusan file lama, dan storage production perlu dipastikan. |
-| Riwayat perubahan buku | Belum | Belum ada audit/version history. |
+| Validasi stok | Selesai dasar | `stok_tersedia` tidak boleh negatif atau melebihi `stok`; model, form, dan jalur sirkulasi memvalidasi invariants. |
+| Validasi ISBN | Selesai | Normalisasi dan checksum ISBN-10/ISBN-13 diterapkan melalui `IsbnService` dan diuji. |
+| Proteksi hapus buku aktif | Selesai | Buku dengan loan aktif maupun histori loan ditolak penghapusannya; foreign key juga mencegah penghapusan terkait. |
+| Arsip/soft delete buku | Selesai dasar | Buku dapat diarsipkan/dipulihkan; histori loan tetap dipertahankan. |
+| Upload dan lifecycle cover | Selesai dasar | Admin dapat mengunggah cover tervalidasi dan file cover lama dihapus saat diganti; konfigurasi storage production tetap perlu diverifikasi. |
+| Riwayat perubahan buku | Sebagian | Perubahan sirkulasi dan koreksi visitor dicatat pada audit log; version history khusus buku belum tersedia. |
 
 ### 3.4 Sirkulasi
 
@@ -114,14 +116,14 @@ Aplikasi ditujukan untuk mendigitalkan buku tamu, menyediakan katalog buku read-
 | Peminjaman manual | Selesai | Hanya admin login; stok dikurangi dalam transaction dan row lock. |
 | Validasi stok kosong | Selesai | Transaksi ditolak ketika `stok_tersedia` kurang dari satu. |
 | Pengembalian manual | Selesai | Status dan tanggal kembali diisi, stok dikembalikan dalam transaction. |
-| Pencegahan pengembalian ganda | Selesai dasar | Loan yang sudah memiliki tanggal kembali dilewati; perlu test konkurensi. |
+| Pencegahan pengembalian ganda | Selesai | Loan yang sudah memiliki tanggal kembali dilewati; jalur idempotensi dan desync stok diuji. |
 | Jatuh tempo default | Selesai | Default form tujuh hari dan dapat disesuaikan petugas. |
-| Status terlambat | Sebagian | Dihitung melalui `current_status` saat query/render; belum ada scheduler yang menyimpan status secara berkala. |
-| Pencarian/filter transaksi | Selesai dasar | Search peminjam dan filter status tersedia. |
-| Anggota terdaftar | Belum | Saat ini identitas peminjam disimpan sebagai teks pada loan. |
-| Denda | Belum | Belum ada tarif, perhitungan nominal, pembayaran, atau status pelunasan. Kebijakan nominal harus disetujui sebelum implementasi. |
-| Perpanjangan | Belum | Belum ada aturan batas, histori, atau aksi perpanjangan. |
-| Riwayat sirkulasi per anggota/buku | Belum | Memerlukan model anggota atau query histori yang lebih lengkap. |
+| Status terlambat | Selesai dasar | `current_status` menghitung status saat dibaca dan command scheduler menyimpan status secara idempoten. |
+| Pencarian/filter transaksi | Selesai dasar | Search peminjam, filter status, dan filter tanggal tersedia. |
+| Anggota terdaftar | Selesai dasar | Anggota opsional terintegrasi tanpa merusak identitas teks pada loan lama. |
+| Denda | Ditunda / dormant | Struktur kolom dan service nol-default dipertahankan untuk kompatibilitas, tetapi denda bukan alur operasional v1; tarif, grace period, pembulatan, pembayaran, dan audit owner belum disahkan di PRD/RULES. |
+| Perpanjangan | Selesai dasar | Satu kali perpanjangan selama tujuh hari; basis tanggal adalah tanggal yang lebih akhir antara jatuh tempo lama dan hari ini, dengan guard terhadap loan kembali/perpanjangan kedua. |
+| Riwayat sirkulasi per anggota/buku | Selesai dasar | Halaman riwayat dengan filter anggota/buku dan pagination tersedia. |
 
 ### 3.5 Laporan dan administrasi
 
@@ -131,10 +133,10 @@ Aplikasi ditujukan untuk mendigitalkan buku tamu, menyediakan katalog buku read-
 | Laporan peminjaman | Selesai dasar | Daftar, filter status, dan status terlambat terhitung. |
 | Export pengunjung | Selesai | CSV streaming dan mengikuti filter aktif. |
 | Export peminjaman | Selesai | CSV streaming, chunked, dan mengikuti filter aktif. |
-| Export Excel/PDF | Sebagian | Export `.xlsx` tersedia untuk laporan pengunjung dan peminjaman, mengikuti filter aktif; PDF dan template laporan resmi belum dibuat. |
-| Rekap periodik | Sebagian | Dashboard memiliki angka ringkas; rekap harian/bulanan dan grafik belum lengkap. |
-| Audit log export/perubahan | Belum | Belum ada pencatatan siapa melakukan export atau perubahan data. |
-| Backup dan restore | Belum | Belum ada prosedur otomatis dan latihan pemulihan terdokumentasi. |
+| Export Excel/PDF | Sebagian | Export `.xlsx` tersedia untuk laporan pengunjung dan peminjaman, mengikuti filter aktif; command laporan PDF masih menghasilkan HTML siap cetak karena dependency PDF binary belum ditambahkan. |
+| Rekap periodik | Selesai dasar | Dashboard memiliki angka bulanan, jumlah terlambat, transaksi terbaru, dan top buku berbatas. |
+| Audit log export/perubahan | Selesai dasar | Perubahan visitor dan sirkulasi dicatat dengan actor, IP, before/after, dan metadata; export masih dapat ditambahkan bila audit formal mewajibkan. |
+| Backup dan restore | Selesai dasar | Command backup/restore dan runbook `OPERATIONS.md` tersedia; restore drill production tetap wajib dilakukan. |
 
 ---
 
@@ -148,8 +150,8 @@ Prioritas menggunakan **P0** (wajib sebelum operasional resmi), **P1** (penting 
 
 **Pekerjaan:**
 
-- Tambahkan feature test untuk gate katalog, masa berlaku session, CRUD buku, aturan stok, pengembalian, penghapusan buku aktif, role, privacy, dan export.
-- Tambahkan authorization pada setiap aksi Livewire penting, bukan hanya mengandalkan visibilitas menu.
+- Tambahkan feature test untuk gate katalog, masa berlaku session, CRUD buku, aturan stok, pengembalian, penghapusan buku aktif, role, privacy, dan export. Regression suite saat ini mencakup 46 test dan 130 assertion.
+- Tambahkan authorization pada setiap aksi Livewire penting, bukan hanya mengandalkan visibilitas menu. Route admin dan superadmin sudah diuji; action-level authorization tetap menjadi hardening berikutnya.
 - Rapikan error handling transaksi agar kegagalan database/stok menghasilkan pesan operasional yang jelas.
 - Verifikasi `.env`, secret management, HTTPS, secure cookies, `APP_DEBUG=false`, permission storage, dan konfigurasi database production.
 - Pastikan data visitor tidak pernah masuk response publik selain agregat yang memang dirancang untuk ditampilkan.
@@ -247,7 +249,7 @@ Status **belum tercapai** berarti belum ada bukti production yang memadai, bukan
 | **Usability** | Bahasa Indonesia, responsive layout, search/filter, pagination, loading state, focus state, dan feedback validasi tersedia. | Uji minimal pada mobile/tablet/desktop dengan petugas dan pengunjung; task utama dapat diselesaikan tanpa instruksi teknis; keyboard dan screen reader smoke test. |
 | **Flexibility** | Laravel monolith dan model terpisah mudah dikembangkan; role sudah tersedia. Kebijakan tujuh hari dan pilihan tertentu masih hardcode. | Pindahkan kebijakan yang sering berubah ke konfigurasi/tabel pengaturan setelah kebutuhan stabil; migration backward-compatible dan feature flag bila perlu. |
 | **Portability** | Target Laravel/PHP/MySQL dan konfigurasi `.env` jelas; dapat dijalankan pada Apache/Nginx + PHP-FPM. | Sediakan `.env.example`, dokumentasikan versi runtime, storage/mail/session, dan jalankan deployment smoke test pada environment staging yang menyerupai production. |
-| **Testability** | Test auth dan scaffold tersedia, tetapi test fitur bisnis masih kurang luas. | Coverage feature-critical untuk gate, role, stok/transaction, privacy, export, dan error path; CI menjalankan test, lint, build, dan migration test. Coverage angka ditetapkan setelah baseline. |
+| **Testability** | Regression suite auth dan domain tersedia; suite saat ini 46 test dan 130 assertion, termasuk edge case sirkulasi, gate, throttle, authorization, dan BOM export. | Tambahkan concurrency/accessibility/performance coverage dan jalankan test, lint, build, serta migration test di CI. |
 | **Interoperability** | CSV dapat dibuka di spreadsheet umum. Belum ada API/integrasi eksternal. | CSV memakai schema/encoding terdokumentasi; API/import hanya dibuat bila ada consumer dan kontrak data yang disetujui. Tidak membuat integrasi yang belum dibutuhkan. |
 | **Fault tolerance** | Row lock dan transaction menangani konflik stok; belum ada retry/fallback untuk database, mail, storage, atau queue. | Uji kegagalan komponen yang relevan; rollback aman; retry idempotent untuk job eksternal; pesan pengguna tidak membocorkan detail internal. |
 | **Observability** | Log Laravel dan dashboard bisnis tersedia; health route tersedia. Belum ada structured log, metrics, tracing, atau alerting. | Correlation/request ID bila diperlukan, error tracking, p95 latency, DB/storage health, scheduler status, audit log, dan alert dengan owner serta runbook. |
@@ -259,42 +261,42 @@ Status **belum tercapai** berarti belum ada bukti production yang memadai, bukan
 
 ### Tamu dan privasi
 
-- [ ] Pengunjung dapat membuka landing page dan form kunjungan.
-- [ ] Field wajib divalidasi; data valid tersimpan satu kali per submit.
-- [ ] Jumlah kunjungan ditampilkan sebagai agregat tanpa data pribadi.
-- [ ] `/katalog` dan detail buku mengarahkan session yang belum valid ke `/kunjungan`.
-- [ ] Session berbeda hari dibersihkan dan tidak dapat membuka katalog.
-- [ ] Katalog tidak menyediakan checkout atau peminjaman online.
-- [ ] Tidak ada nama, NIP, atau nomor HP pengunjung pada response publik.
+- [x] Pengunjung dapat membuka landing page dan form kunjungan.
+- [x] Field wajib divalidasi; data valid tersimpan satu kali per submit.
+- [x] Jumlah kunjungan ditampilkan sebagai agregat tanpa data pribadi.
+- [x] `/katalog` dan detail buku mengarahkan session yang belum valid ke `/kunjungan`.
+- [x] Session berbeda hari dibersihkan dan tidak dapat membuka katalog.
+- [x] Katalog tidak menyediakan checkout atau peminjaman online.
+- [x] Tidak ada nama, NIP, atau nomor HP pengunjung pada response publik.
 
 ### Koleksi dan kategori
 
-- [ ] Admin dapat membuat, membaca, mengubah, dan menghapus data sesuai aturan.
-- [ ] Buku selalu memiliki kategori valid.
-- [ ] `stok_tersedia` tidak negatif dan tidak melebihi `stok`.
-- [ ] Buku stok nol tetap tampil sebagai tidak tersedia.
-- [ ] Buku dengan peminjaman aktif tidak dapat dihapus.
-- [ ] Search, pagination, dan filter tetap berfungsi setelah perubahan data.
+- [x] Admin dapat membuat, membaca, mengubah, dan menghapus data sesuai aturan.
+- [x] Buku selalu memiliki kategori valid.
+- [x] `stok_tersedia` tidak negatif dan tidak melebihi `stok`.
+- [x] Buku stok nol tetap tampil sebagai tidak tersedia.
+- [x] Buku dengan peminjaman aktif tidak dapat dihapus.
+- [x] Search, pagination, dan filter tetap berfungsi setelah perubahan data.
 
 ### Sirkulasi
 
-- [ ] Hanya admin/superadmin login yang dapat mencatat loan.
-- [ ] Loan stok nol ditolak tanpa perubahan parsial.
-- [ ] Peminjaman mengurangi stok tepat satu dan pengembalian menambah tepat satu.
-- [ ] Pengembalian kedua tidak menambah stok lagi.
-- [ ] Jatuh tempo tidak lebih awal dari tanggal pinjam.
-- [ ] Status terlambat tampil sesuai tanggal jatuh tempo dan tanggal kembali.
-- [ ] Setiap transaksi menyimpan petugas yang mencatat.
+- [x] Hanya admin/superadmin login yang dapat mencatat loan.
+- [x] Loan stok nol ditolak tanpa perubahan parsial.
+- [x] Peminjaman mengurangi stok tepat satu dan pengembalian menambah tepat satu.
+- [x] Pengembalian kedua tidak menambah stok lagi.
+- [x] Jatuh tempo tidak lebih awal dari tanggal pinjam.
+- [x] Status terlambat tampil sesuai tanggal jatuh tempo dan tanggal kembali.
+- [x] Setiap transaksi menyimpan petugas yang mencatat.
 
 ### Admin, laporan, dan export
 
-- [ ] Admin biasa tidak dapat mengakses manajemen user.
-- [ ] Superadmin dapat mengelola user sesuai kebijakan.
-- [ ] Data visitor hanya dapat diakses admin.
-- [ ] Export hanya dapat dilakukan admin dan mengikuti filter aktif.
+- [x] Admin biasa tidak dapat mengakses manajemen user.
+- [x] Superadmin dapat mengelola user sesuai kebijakan.
+- [x] Data visitor hanya dapat diakses admin.
+- [x] Export hanya dapat dilakukan admin dan mengikuti filter aktif.
 - [x] Export XLSX pengunjung dan peminjaman tersedia; CSV tetap dipertahankan sebagai format kompatibilitas.
 - [x] File export memiliki header, encoding, kolom, dan urutan data yang terdokumentasi.
-- [ ] Error dan status loading dapat dipahami petugas.
+- [x] Error dan status loading dapat dipahami petugas.
 
 ---
 

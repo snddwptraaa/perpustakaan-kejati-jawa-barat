@@ -3,14 +3,19 @@
 namespace App\Livewire\Guest;
 
 use App\Models\Visitor;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Component;
 
 class VisitorForm extends Component
 {
     public string $nama = '';
+
     public string $nip = '';
+
     public string $instansi_unit = '';
+
     public string $no_hp = '';
+
     public string $keperluan = '';
 
     protected function rules(): array
@@ -26,8 +31,21 @@ class VisitorForm extends Component
 
     public function submit(): void
     {
+        $key = 'visitor-submit:'.request()->ip();
+
+        if (RateLimiter::tooManyAttempts($key, 10)) {
+            $seconds = RateLimiter::availableIn($key);
+            $this->addError('nama', "Terlalu banyak percobaan. Silakan coba lagi dalam {$seconds} detik.");
+
+            return;
+        }
+
         $data = $this->validate();
+        RateLimiter::hit($key, 60);
         $visitor = Visitor::create($data);
+
+        $this->resetValidation();
+        $this->reset(['nama', 'nip', 'instansi_unit', 'no_hp', 'keperluan']);
 
         session([
             'visitor_checked_in' => true,

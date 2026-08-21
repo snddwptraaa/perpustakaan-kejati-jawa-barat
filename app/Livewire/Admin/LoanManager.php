@@ -4,32 +4,55 @@ namespace App\Livewire\Admin;
 
 use App\Models\Book;
 use App\Models\Loan;
+use App\Models\Member;
+use App\Services\CirculationService;
 use App\Services\XlsxReportWriter;
-use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Carbon\Carbon;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class LoanManager extends Component
 {
     use WithPagination;
 
     public bool $showForm = false;
+
     public string $search = '';
+
     public string $book_id = '';
+
+    public string $member_id = '';
+
     public string $nama_peminjam = '';
+
     public string $nip_peminjam = '';
+
     public string $instansi_unit = '';
+
     public string $tanggal_pinjam = '';
+
     public string $tanggal_jatuh_tempo = '';
+
     public string $catatan = '';
+
     public string $statusFilter = '';
+
+    public string $dateFrom = '';
+
+    public string $dateTo = '';
+
+    public string $bookSearch = '';
+
+    public string $memberSearch = '';
 
     protected function rules(): array
     {
         return [
             'book_id' => ['required', 'exists:books,id'],
+            'member_id' => ['nullable', 'exists:members,id'],
             'nama_peminjam' => ['required', 'string', 'max:255'],
             'nip_peminjam' => ['nullable', 'string', 'max:30'],
             'instansi_unit' => ['nullable', 'string', 'max:255'],
@@ -49,35 +72,83 @@ class LoanManager extends Component
 
     public function updatedTanggalPinjam(): void
     {
-        if ($this->tanggal_pinjam) $this->tanggal_jatuh_tempo = \Carbon\Carbon::parse($this->tanggal_pinjam)->addDays(7)->toDateString();
+        if ($this->tanggal_pinjam) {
+            $this->tanggal_jatuh_tempo = Carbon::parse($this->tanggal_pinjam)->addDays(7)->toDateString();
+        }
     }
 
     public function save(): void
     {
         $data = $this->validate();
-        DB::transaction(function () use ($data): void {
-            $book = Book::whereKey($data['book_id'])->lockForUpdate()->firstOrFail();
-            if ($book->stok_tersedia < 1) $this->addError('book_id', 'Buku sedang tidak tersedia untuk dipinjam.');
-            if ($this->getErrorBag()->has('book_id')) throw new \RuntimeException('Buku tidak tersedia.');
-            Loan::create([...$data, 'petugas_id' => auth()->id(), 'status' => 'dipinjam']);
-            $book->decrement('stok_tersedia');
-        });
+
+        try {
+            app(CirculationService::class)->borrow($data, (int) auth()->id());
+        } catch (ValidationException $exception) {
+            foreach ($exception->errors() as $field => $messages) {
+                foreach ($messages as $message) {
+                    $this->addError($field, $message);
+                }
+            }
+
+            return;
+        } catch (\RuntimeException $exception) {
+            $this->addError('book_id', $exception->getMessage());
+
+            return;
+        }
+
         session()->flash('success', 'Peminjaman berhasil dicatat.');
         $this->resetForm();
     }
 
     public function returnBook(int $id): void
     {
-        DB::transaction(function () use ($id): void {
-            $loan = Loan::whereKey($id)->lockForUpdate()->firstOrFail();
-            if ($loan->tanggal_kembali) return;
-            $loan->update(['status' => 'dikembalikan', 'tanggal_kembali' => today()]);
-            $loan->book()->lockForUpdate()->first()->increment('stok_tersedia');
-        });
+        try {
+            app(CirculationService::class)->return(Loan::findOrFail($id), (int) auth()->id());
+        } catch (\RuntimeException $exception) {
+            session()->flash('error', $exception->getMessage());
+
+            return;
+        }
+
         session()->flash('success', 'Pengembalian buku berhasil dicatat.');
     }
 
-    public function resetForm(): void { $this->reset(['showForm', 'book_id', 'nama_peminjam', 'nip_peminjam', 'instansi_unit', 'tanggal_pinjam', 'tanggal_jatuh_tempo', 'catatan']); $this->resetValidation(); }
+    public function extendLoan(int $id): void
+    {
+        try {
+            app(CirculationService::class)->extend(Loan::findOrFail($id), (int) auth()->id());
+            session()->flash('success', 'Peminjaman berhasil diperpanjang tujuh hari.');
+        } catch (\RuntimeException $exception) {
+            session()->flash('error', $exception->getMessage());
+        }
+    }
+
+    public function resetForm(): void
+    {
+        $this->reset(['showForm', 'book_id', 'member_id', 'nama_peminjam', 'nip_peminjam', 'instansi_unit', 'tanggal_pinjam', 'tanggal_jatuh_tempo', 'catatan']);
+        $this->resetValidation();
+    }
+
+    public function updatedDateFrom(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedDateTo(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedBookSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedMemberSearch(): void
+    {
+        $this->resetPage();
+    }
 
     public function exportXlsx(): BinaryFileResponse
     {
@@ -117,6 +188,7 @@ class LoanManager extends Component
 
         return response()->streamDownload(function (): void {
             $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
             fputcsv($handle, ['Nama Peminjam', 'NIP', 'Instansi / Unit', 'Judul Buku', 'Tanggal Pinjam', 'Jatuh Tempo', 'Tanggal Kembali', 'Status', 'Petugas', 'Catatan']);
 
             $this->filteredLoansQuery()
@@ -145,13 +217,35 @@ class LoanManager extends Component
 
     private function filteredLoansQuery()
     {
-        return Loan::query()->filtered($this->search, $this->statusFilter);
+        return Loan::query()->filtered($this->search, $this->statusFilter)
+            ->when($this->dateFrom !== '', fn ($query) => $query->whereDate('tanggal_pinjam', '>=', $this->dateFrom))
+            ->when($this->dateTo !== '', fn ($query) => $query->whereDate('tanggal_pinjam', '<=', $this->dateTo));
     }
 
     public function render()
     {
-        $loans = $this->filteredLoansQuery()->with(['book', 'petugas'])->latest()->paginate(10);
-        $loans->getCollection()->each(function (Loan $loan): void { if ($loan->current_status !== $loan->status && ! $loan->tanggal_kembali) $loan->status = $loan->current_status; });
-        return view('livewire.admin.loan-manager', ['loans' => $loans, 'books' => Book::where('stok_tersedia', '>', 0)->orderBy('judul')->get()])->layout('layouts.admin', ['title' => 'Peminjaman']);
+        return view('livewire.admin.loan-manager', [
+            'loans' => $this->filteredLoansQuery()
+                ->with(['book', 'petugas', 'member'])
+                ->latest()
+                ->paginate(10),
+            'books' => Book::active()
+                ->where('stok_tersedia', '>', 0)
+                ->when($this->bookSearch !== '', fn ($query) => $query->where(function ($query): void {
+                    $query->where('judul', 'like', "%{$this->bookSearch}%")
+                        ->orWhere('penulis', 'like', "%{$this->bookSearch}%");
+                }))
+                ->orderBy('judul')
+                ->limit(50)
+                ->get(),
+            'members' => Member::active()
+                ->when($this->memberSearch !== '', fn ($query) => $query->where(function ($query): void {
+                    $query->where('nama', 'like', "%{$this->memberSearch}%")
+                        ->orWhere('nip', 'like', "%{$this->memberSearch}%");
+                }))
+                ->orderBy('nama')
+                ->limit(50)
+                ->get(),
+        ])->layout('layouts.admin', ['title' => 'Peminjaman']);
     }
 }

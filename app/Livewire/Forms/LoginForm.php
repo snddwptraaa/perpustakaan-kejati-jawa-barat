@@ -32,6 +32,7 @@ class LoginForm extends Form
 
         $credentials = $this->only(['email', 'password']);
         $credentials['role'] = ['admin', 'superadmin'];
+        $credentials['aktif'] = true;
 
         if (! Auth::attempt($credentials, $this->remember)) {
             RateLimiter::hit($this->throttleKey());
