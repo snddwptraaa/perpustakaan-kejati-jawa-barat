@@ -4,6 +4,7 @@ namespace App\Livewire\Guest;
 
 use App\Models\Book;
 use App\Models\Category;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -12,7 +13,9 @@ class CatalogBrowser extends Component
     use WithPagination;
 
     public string $search = '';
+
     public string $category = '';
+
     public string $availability = '';
 
     public function updatedSearch(): void
@@ -33,6 +36,7 @@ class CatalogBrowser extends Component
     public function render()
     {
         $books = Book::query()
+            ->active()
             ->with('category')
             ->when($this->search, fn ($query) => $query->where(fn ($query) => $query->where('judul', 'like', "%{$this->search}%")->orWhere('penulis', 'like', "%{$this->search}%")))
             ->when($this->category, fn ($query) => $query->where('category_id', $this->category))
@@ -43,7 +47,7 @@ class CatalogBrowser extends Component
 
         return view('livewire.guest.catalog-browser', [
             'books' => $books,
-            'categories' => Category::query()->orderBy('nama_kategori')->get(),
+            'categories' => Cache::remember('categories:options', now()->addMinutes(10), fn () => Category::query()->orderBy('nama_kategori')->limit(200)->get()),
         ])->layout('layouts.guest', ['title' => 'Katalog Buku']);
     }
 }

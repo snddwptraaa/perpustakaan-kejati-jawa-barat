@@ -26,11 +26,14 @@
                             ['route' => 'admin.books', 'label' => 'Koleksi buku', 'icon' => '▤'],
                             ['route' => 'admin.categories', 'label' => 'Kategori', 'icon' => '◈'],
                             ['route' => 'admin.loans', 'label' => 'Peminjaman', 'icon' => '↗'],
+                            ['route' => 'admin.members', 'label' => 'Anggota', 'icon' => '♙'],
+                            ['route' => 'admin.history', 'label' => 'Riwayat sirkulasi', 'icon' => '↺'],
                             ['route' => 'admin.visitors', 'label' => 'Pengunjung', 'icon' => '♙'],
                         ];
 
                         if (auth()->user()->isSuperadmin()) {
                             $links[] = ['route' => 'admin.users', 'label' => 'Pengguna admin', 'icon' => '♙'];
+                            $links[] = ['route' => 'admin.audit', 'label' => 'Audit log', 'icon' => '⌁'];
                         }
                     @endphp
                     @foreach ($links as $link)

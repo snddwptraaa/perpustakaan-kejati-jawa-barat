@@ -1,10 +1,14 @@
 <?php
 
+use App\Http\Middleware\EnsureAdminRole;
+use App\Http\Middleware\EnsureSuperadminRole;
+use App\Http\Middleware\EnsureVisitorHasCheckedIn;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 
-return Application::configure(basePath: dirname(__DIR__))
+$application = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
@@ -12,13 +16,19 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([
-            'visitor.checked' => \App\Http\Middleware\EnsureVisitorHasCheckedIn::class,
-            'admin' => \App\Http\Middleware\EnsureAdminRole::class,
-            'superadmin' => \App\Http\Middleware\EnsureSuperadminRole::class,
+            'visitor.checked' => EnsureVisitorHasCheckedIn::class,
+            'admin' => EnsureAdminRole::class,
+            'superadmin' => EnsureSuperadminRole::class,
+            'security.headers' => SecurityHeaders::class,
         ]);
+        $middleware->append(SecurityHeaders::class);
 
         $middleware->redirectUsersTo(fn () => route('admin.dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //
     })->create();
+
+$application->dontMergeFrameworkConfiguration();
+
+return $application;

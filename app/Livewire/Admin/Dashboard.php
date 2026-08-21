@@ -17,6 +17,10 @@ class Dashboard extends Component
             'activeLoans' => Loan::active()->count(),
             'todayVisitors' => Visitor::whereDate('created_at', today())->count(),
             'recentLoans' => Loan::with('book')->latest()->limit(5)->get(),
+            'monthlyVisitors' => Visitor::whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->count(),
+            'monthlyLoans' => Loan::whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->count(),
+            'overdueLoans' => Loan::active()->whereDate('tanggal_jatuh_tempo', '<', today())->count(),
+            'topBooks' => Loan::selectRaw('book_id, count(*) as total')->with('book')->groupBy('book_id')->orderByDesc('total')->limit(5)->get(),
         ])->layout('layouts.admin', ['title' => 'Ringkasan']);
     }
 }

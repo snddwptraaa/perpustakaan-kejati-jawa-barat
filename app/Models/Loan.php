@@ -13,8 +13,9 @@ class Loan extends Model
     use HasFactory;
 
     protected $fillable = [
-        'book_id', 'petugas_id', 'nama_peminjam', 'nip_peminjam', 'instansi_unit',
-        'tanggal_pinjam', 'tanggal_jatuh_tempo', 'tanggal_kembali', 'status', 'catatan',
+        'book_id', 'petugas_id', 'member_id', 'nama_peminjam', 'nip_peminjam', 'instansi_unit',
+        'tanggal_pinjam', 'tanggal_jatuh_tempo', 'tanggal_kembali', 'jumlah_perpanjangan', 'tanggal_perpanjangan',
+        'status', 'denda', 'denda_dibayar', 'denda_dibayar_pada', 'catatan',
     ];
 
     protected function casts(): array
@@ -23,6 +24,11 @@ class Loan extends Model
             'tanggal_pinjam' => 'date',
             'tanggal_jatuh_tempo' => 'date',
             'tanggal_kembali' => 'date',
+            'tanggal_perpanjangan' => 'date',
+            'denda_dibayar_pada' => 'date',
+            'jumlah_perpanjangan' => 'integer',
+            'denda' => 'decimal:2',
+            'denda_dibayar' => 'decimal:2',
         ];
     }
 
@@ -43,6 +49,11 @@ class Loan extends Model
     public function petugas(): BelongsTo
     {
         return $this->belongsTo(User::class, 'petugas_id');
+    }
+
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(Member::class);
     }
 
     public function scopeActive(Builder $query): Builder

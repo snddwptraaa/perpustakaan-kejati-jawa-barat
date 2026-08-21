@@ -2,6 +2,21 @@
 
 use Illuminate\Support\Str;
 
+$mysqlOptions = [];
+$mysqlSslCa = env('MYSQL_ATTR_SSL_CA');
+
+if (extension_loaded('pdo_mysql') && $mysqlSslCa !== null && $mysqlSslCa !== '') {
+    $mysqlSslAttribute = defined('Pdo\\Mysql::ATTR_SSL_CA')
+        ? constant('Pdo\\Mysql::ATTR_SSL_CA')
+        : (PHP_VERSION_ID < 80500 && defined('PDO::MYSQL_ATTR_SSL_CA')
+            ? constant('PDO::MYSQL_ATTR_SSL_CA')
+            : null);
+
+    if ($mysqlSslAttribute !== null) {
+        $mysqlOptions[$mysqlSslAttribute] = $mysqlSslCa;
+    }
+}
+
 return [
 
     /*
@@ -58,9 +73,7 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
+            'options' => $mysqlOptions,
         ],
 
         'mariadb' => [
@@ -79,9 +92,7 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
+            'options' => $mysqlOptions,
         ],
 
         'pgsql' => [

@@ -98,7 +98,7 @@ class XlsxReportWriter
 
     private function createArchive(string $workbookPath, string $sheetPath): void
     {
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         $result = $zip->open($workbookPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
 
         if ($result !== true) {
